@@ -159,13 +159,31 @@ export function searchQuestions(p: SearchParams): { items: QuestionView[]; total
     if (p.sort !== "newest" && p.sort !== "oldest") order = "bm25(questions_fts, 0, 6, 2, 1)";
   }
   if (p.sort === "oldest") order = "q.day ASC, q.position ASC";
-  if (p.category) (where.push("q.category = ?"), args.push(p.category));
-  if (p.type) (where.push("q.type = ?"), args.push(p.type));
-  if (p.difficulty) (where.push("q.difficulty = ?"), args.push(p.difficulty));
-  if (p.tag) (where.push("q.id IN (SELECT question_id FROM question_tags WHERE tag = ?)"), args.push(p.tag));
-  if (p.company) (where.push("q.id IN (SELECT question_id FROM question_companies WHERE company = ?)"), args.push(p.company));
+  if (p.category) {
+    where.push("q.category = ?");
+    args.push(p.category);
+  }
+  if (p.type) {
+    where.push("q.type = ?");
+    args.push(p.type);
+  }
+  if (p.difficulty) {
+    where.push("q.difficulty = ?");
+    args.push(p.difficulty);
+  }
+  if (p.tag) {
+    where.push("q.id IN (SELECT question_id FROM question_tags WHERE tag = ?)");
+    args.push(p.tag);
+  }
+  if (p.company) {
+    where.push("q.id IN (SELECT question_id FROM question_companies WHERE company = ?)");
+    args.push(p.company);
+  }
   if (p.status === "new") where.push("(p.status IS NULL OR p.status = 'new')");
-  else if (p.status) (where.push("p.status = ?"), args.push(p.status));
+  else if (p.status) {
+    where.push("p.status = ?");
+    args.push(p.status);
+  }
   if (p.bookmarked) where.push("b.question_id IS NOT NULL");
 
   const base = `${SELECT} ${join} ${where.length ? "WHERE " + where.join(" AND ") : ""}`;
@@ -218,8 +236,14 @@ function streakFrom(days: string[]): number {
 export function nextPractice(opts: { category?: string; skip?: string[] } = {}): QuestionView | null {
   const where: string[] = [];
   const args: unknown[] = [];
-  if (opts.category) (where.push("q.category = ?"), args.push(opts.category));
-  if (opts.skip?.length) (where.push(`q.id NOT IN (${opts.skip.map(() => "?").join(",")})`), args.push(...opts.skip));
+  if (opts.category) {
+    where.push("q.category = ?");
+    args.push(opts.category);
+  }
+  if (opts.skip?.length) {
+    where.push(`q.id NOT IN (${opts.skip.map(() => "?").join(",")})`);
+    args.push(...opts.skip);
+  }
   const row = getDb()
     .prepare(
       `${SELECT} ${where.length ? "WHERE " + where.join(" AND ") : ""}

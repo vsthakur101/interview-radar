@@ -86,7 +86,8 @@ export function commit(d: Database.Database, day: string, decisions: Decision[])
     let id = questionId(x.fingerprint);
     for (let n = 2; taken.has(id); n++) id = questionId(x.fingerprint) + "-" + n;
     taken.add(id);
-    const { force: _force, ...c } = x.candidate;
+    const c = { ...x.candidate };
+    delete c.force;
     return { ...c, id, fingerprint: x.fingerprint, day, position: pos++ };
   });
 

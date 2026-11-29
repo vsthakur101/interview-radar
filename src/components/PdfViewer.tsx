@@ -25,7 +25,7 @@ export function PdfViewer({ rel, name, initialPage }: { rel: string; name: strin
   const [boxWidth, setBoxWidth] = useState(800);
   const [zoom, setZoom] = useState(1); // 1 = fit width (capped)
   const [page, setPage] = useState(initialPage);
-  const [pageInput, setPageInput] = useState(String(initialPage));
+  const [pageDraft, setPageDraft] = useState<string | null>(null);
   const [thumbs, setThumbs] = useState(true);
   const [night, setNight] = useState(false);
   const [query, setQuery] = useState("");
@@ -103,7 +103,6 @@ export function PdfViewer({ rel, name, initialPage }: { rel: string; name: strin
 
   // persist position
   useEffect(() => {
-    setPageInput(String(page));
     if (!restored.current) return;
     const t = setTimeout(() => saveReadingState(rel, page, null), 800);
     document.getElementById(`pdf-t${page}`)?.scrollIntoView({ block: "nearest" });
@@ -152,8 +151,14 @@ export function PdfViewer({ rel, name, initialPage }: { rel: string; name: strin
         return;
       }
       if ((e.target as HTMLElement).closest("input, textarea")) return;
-      if (e.key === "ArrowRight" || e.key === "PageDown") (e.preventDefault(), goTo(Math.min(num, page + 1)));
-      else if (e.key === "ArrowLeft" || e.key === "PageUp") (e.preventDefault(), goTo(Math.max(1, page - 1)));
+      if (e.key === "ArrowRight" || e.key === "PageDown") {
+        e.preventDefault();
+        goTo(Math.min(num, page + 1));
+      }
+      else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+        e.preventDefault();
+        goTo(Math.max(1, page - 1));
+      }
       else if (e.key === "+" || e.key === "=") setZoom((z) => Math.min(2.5, +(z + 0.1).toFixed(2)));
       else if (e.key === "-") setZoom((z) => Math.max(0.4, +(z - 0.1).toFixed(2)));
       else if (e.key === "0") setZoom(1);
@@ -179,11 +184,12 @@ export function PdfViewer({ rel, name, initialPage }: { rel: string; name: strin
           className="flex items-center gap-1 text-sm text-ink-2"
           onSubmit={(e) => {
             e.preventDefault();
-            const n = Math.max(1, Math.min(num, Number(pageInput) || 1));
+            const n = Math.max(1, Math.min(num, Number(pageDraft) || page));
+            setPageDraft(null);
             goTo(n);
           }}
         >
-          <input value={pageInput} onChange={(e) => setPageInput(e.target.value)} className="w-11 rounded-md border border-line bg-bg px-1.5 py-1 text-center tabular-nums outline-none focus:border-accent/60" />
+          <input value={pageDraft ?? String(page)} onChange={(e) => setPageDraft(e.target.value)} onBlur={() => setPageDraft(null)} className="w-11 rounded-md border border-line bg-bg px-1.5 py-1 text-center tabular-nums outline-none focus:border-accent/60" />
           <span className="tabular-nums text-ink-3">/ {num || "…"}</span>
         </form>
 

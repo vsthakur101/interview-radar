@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen, CalendarDays, Dumbbell, Library, Radar, Search, Sun, Moon, ListChecks } from "lucide-react";
-import { useEffect, useState } from "react";
 import clsx from "clsx";
 
 const NAV = [
@@ -82,17 +81,15 @@ export function Sidebar({ total, done, streak, latestDay }: { total: number; don
 }
 
 export function ThemeToggle() {
-  const [dark, setDark] = useState<boolean | null>(null);
-  useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
   const flip = () => {
     const next = !document.documentElement.classList.contains("dark");
     document.documentElement.classList.toggle("dark", next);
     localStorage.setItem("theme", next ? "dark" : "light");
-    setDark(next);
   };
   return (
     <button onClick={flip} aria-label="Toggle theme" className="rounded-md p-1 text-ink-3 transition hover:bg-sunken hover:text-ink">
-      {dark ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+      <Sun className="hidden size-3.5 dark:block" />
+      <Moon className="size-3.5 dark:hidden" />
     </button>
   );
 }
