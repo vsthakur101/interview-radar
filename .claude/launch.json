@@ -1,0 +1,15 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "interview-radar",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "/Users/vidhyasagarthakur/Documents/interview-radar",
+        "dev"
+      ],
+      "port": 3130
+    }
+  ]
+}
