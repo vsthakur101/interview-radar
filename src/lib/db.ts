@@ -5,7 +5,8 @@ import { paths } from "./paths";
 import type { Question } from "./schema";
 
 const SCHEMA = `
-PRAGMA journal_mode = WAL;
+PRAGMA journal_mode = DELETE;
+PRAGMA busy_timeout = 3000;
 PRAGMA foreign_keys = ON;
 
 -- content (rebuildable from markdown via \`pnpm reindex\`)
@@ -72,13 +73,19 @@ CREATE TABLE IF NOT EXISTS reading_state (
 );
 `;
 
-let db: Database.Database | null = null;
+// One connection per process, kept across dev hot reloads. If the file on disk was
+// replaced (e.g. deleted and rebuilt by a script), reopen instead of using a stale handle.
+const CONN_VERSION = 2; // bump to force dev servers to reopen after connection-setting changes
+const g = globalThis as unknown as { __radarDb?: { db: Database.Database; ino: number; v: number } };
 
 export function getDb(): Database.Database {
-  if (db) return db;
   fs.mkdirSync(path.dirname(paths.db), { recursive: true });
-  db = new Database(paths.db);
+  const ino = fs.existsSync(paths.db) ? fs.statSync(paths.db).ino : -1;
+  if (g.__radarDb && g.__radarDb.ino === ino && g.__radarDb.v === CONN_VERSION) return g.__radarDb.db;
+  g.__radarDb?.db.close();
+  const db = new Database(paths.db);
   db.exec(SCHEMA);
+  g.__radarDb = { db, ino: fs.statSync(paths.db).ino, v: CONN_VERSION };
   return db;
 }
 
