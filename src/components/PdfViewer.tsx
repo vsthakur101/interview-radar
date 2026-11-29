@@ -115,11 +115,15 @@ export function PdfViewer({ rel, name, initialPage }: { rel: string; name: strin
       return;
     }
     setSearching(true);
-    const needle = query.trim().toLowerCase();
+    const needle = query.trim().toLowerCase().replace(/\s+/g, " ");
     const found: number[] = [];
     for (let i = 1; i <= doc.numPages; i++) {
       const tc = await (await doc.getPage(i)).getTextContent();
-      const text = tc.items.map((it) => ("str" in it ? it.str : "")).join(" ").toLowerCase();
+      const text = tc.items
+        .map((it) => ("str" in it ? it.str : ""))
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .toLowerCase();
       if (text.includes(needle)) found.push(i);
     }
     setHits(found);

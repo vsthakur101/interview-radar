@@ -10,7 +10,7 @@ const DIFF_LABEL = { easy: "Easy", medium: "Medium", hard: "Hard" } as const;
 export function prettyDate(day: string): string {
   if (day === "baseline") return "Baseline — evergreen questions";
   const d = new Date(day + "T00:00:00");
-  return d.toLocaleDateString("en-IN", {
+  return d.toLocaleDateString("en-GB", {
     weekday: "short",
     day: "numeric",
     month: "short",

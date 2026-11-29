@@ -10,6 +10,16 @@
         "dev"
       ],
       "port": 3130
+    },
+    {
+      "name": "interview-radar-prod",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "/Users/vidhyasagarthakur/Documents/interview-radar",
+        "start"
+      ],
+      "port": 3130
     }
   ]
 }
