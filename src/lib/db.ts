@@ -1,0 +1,119 @@
+import Database from "better-sqlite3";
+import fs from "node:fs";
+import path from "node:path";
+import { paths } from "./paths";
+import type { Question } from "./schema";
+
+const SCHEMA = `
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+
+-- content (rebuildable from markdown via \`pnpm reindex\`)
+CREATE TABLE IF NOT EXISTS questions (
+  id           TEXT PRIMARY KEY,
+  fingerprint  TEXT NOT NULL UNIQUE,
+  text         TEXT NOT NULL,
+  context      TEXT,
+  category     TEXT NOT NULL,
+  type         TEXT NOT NULL,
+  difficulty   TEXT NOT NULL,
+  day          TEXT NOT NULL,
+  position     INTEGER NOT NULL,
+  pointers     TEXT NOT NULL DEFAULT '',
+  reported_at  TEXT,
+  variant_of   TEXT,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS questions_day ON questions(day);
+CREATE TABLE IF NOT EXISTS question_tags (
+  question_id TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+  tag TEXT NOT NULL,
+  PRIMARY KEY (question_id, tag)
+);
+CREATE INDEX IF NOT EXISTS question_tags_tag ON question_tags(tag);
+CREATE TABLE IF NOT EXISTS question_companies (
+  question_id TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+  company TEXT NOT NULL,
+  PRIMARY KEY (question_id, company)
+);
+CREATE TABLE IF NOT EXISTS question_sources (
+  question_id TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+  url TEXT NOT NULL,
+  title TEXT NOT NULL,
+  PRIMARY KEY (question_id, url)
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS questions_fts USING fts5(
+  id UNINDEXED, text, context, pointers, tokenize = 'porter unicode61'
+);
+
+-- your personal state (never touched by reindex)
+CREATE TABLE IF NOT EXISTS progress (
+  question_id TEXT PRIMARY KEY,
+  status TEXT NOT NULL DEFAULT 'new',      -- new | practiced | confident | revisit
+  confidence INTEGER,                      -- 1..5
+  review_count INTEGER NOT NULL DEFAULT 0,
+  last_reviewed_at TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS bookmarks (
+  question_id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS notes (
+  question_id TEXT PRIMARY KEY,
+  body TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS reading_state (
+  path TEXT PRIMARY KEY,
+  page INTEGER,
+  position REAL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+`;
+
+let db: Database.Database | null = null;
+
+export function getDb(): Database.Database {
+  if (db) return db;
+  fs.mkdirSync(path.dirname(paths.db), { recursive: true });
+  db = new Database(paths.db);
+  db.exec(SCHEMA);
+  return db;
+}
+
+/** For tests / scripts that want an isolated DB. */
+export function openDb(file: string): Database.Database {
+  const d = new Database(file);
+  d.exec(SCHEMA);
+  return d;
+}
+
+export function insertQuestion(d: Database.Database, q: Question) {
+  d.prepare(
+    `INSERT INTO questions (id, fingerprint, text, context, category, type, difficulty, day, position, pointers, reported_at, variant_of)
+     VALUES (@id, @fingerprint, @text, @context, @category, @type, @difficulty, @day, @position, @pointers, @reportedAt, @variantOf)`,
+  ).run({
+    ...q,
+    context: q.context ?? null,
+    reportedAt: q.reportedAt ?? null,
+    variantOf: q.variantOf ?? null,
+  });
+  const tag = d.prepare(`INSERT OR IGNORE INTO question_tags VALUES (?, ?)`);
+  for (const t of q.tags) tag.run(q.id, t);
+  const co = d.prepare(`INSERT OR IGNORE INTO question_companies VALUES (?, ?)`);
+  for (const c of q.companies) co.run(q.id, c);
+  const src = d.prepare(`INSERT OR IGNORE INTO question_sources VALUES (?, ?, ?)`);
+  for (const s of q.sources) src.run(q.id, s.url, s.title);
+  d.prepare(`INSERT INTO questions_fts (id, text, context, pointers) VALUES (?, ?, ?, ?)`).run(
+    q.id,
+    q.text,
+    q.context ?? "",
+    q.pointers,
+  );
+}
+
+export function clearContent(d: Database.Database) {
+  d.exec(`DELETE FROM question_tags; DELETE FROM question_companies; DELETE FROM question_sources;
+          DELETE FROM questions_fts; DELETE FROM questions;`);
+}

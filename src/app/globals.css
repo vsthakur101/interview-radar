@@ -1,26 +1,191 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Warm "paper & ink" palette. Category colours come from --h (hue) set inline. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: oklch(0.975 0.008 85);
+  --panel: oklch(0.995 0.004 85);
+  --sunken: oklch(0.955 0.01 85);
+  --ink: oklch(0.24 0.015 60);
+  --ink-2: oklch(0.42 0.015 60);
+  --ink-3: oklch(0.58 0.012 60);
+  --line: oklch(0.9 0.012 80);
+  --line-2: oklch(0.85 0.014 80);
+  --accent: oklch(0.52 0.16 35);
+  --accent-soft: oklch(0.93 0.04 40);
+  --ok: oklch(0.55 0.13 150);
+  --warn: oklch(0.62 0.14 70);
+  --shadow: 0 1px 0 oklch(0 0 0 / 0.03), 0 1px 3px oklch(0 0 0 / 0.05);
+  --chip-l: 0.94;
+  --chip-c: 0.045;
+  --chip-ink-l: 0.4;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: oklch(0.17 0.008 70);
+  --panel: oklch(0.205 0.009 70);
+  --sunken: oklch(0.15 0.008 70);
+  --ink: oklch(0.93 0.012 85);
+  --ink-2: oklch(0.78 0.012 85);
+  --ink-3: oklch(0.6 0.012 80);
+  --line: oklch(0.28 0.01 70);
+  --line-2: oklch(0.34 0.012 70);
+  --accent: oklch(0.72 0.14 45);
+  --accent-soft: oklch(0.3 0.05 45);
+  --ok: oklch(0.72 0.13 150);
+  --warn: oklch(0.78 0.13 75);
+  --shadow: 0 1px 0 oklch(1 0 0 / 0.02), 0 2px 8px oklch(0 0 0 / 0.3);
+  --chip-l: 0.3;
+  --chip-c: 0.05;
+  --chip-ink-l: 0.85;
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), ui-serif, Georgia, serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
-
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+::selection {
+  background: var(--accent-soft);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* category chip: set style="--h: 262" */
+.cat {
+  background: oklch(var(--chip-l) var(--chip-c) var(--h));
+  color: oklch(var(--chip-ink-l) 0.12 var(--h));
+}
+.cat-dot {
+  background: oklch(0.62 0.15 var(--h));
+}
+.cat-bar {
+  background: oklch(0.65 0.13 var(--h));
+}
+
+/* ---------- prose: markdown reader ---------- */
+.prose {
+  font-size: 1rem;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose :where(p, ul, ol, pre, blockquote, table, figure, details, .mermaid-wrap) {
+  margin: 0.85em 0;
+}
+.prose :where(h1, h2, h3, h4) {
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-weight: 560;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  scroll-margin-top: 5rem;
+}
+.prose h1 { font-size: 2.1rem; margin: 0 0 0.6em; }
+.prose h2 { font-size: 1.55rem; margin: 2.2em 0 0.6em; padding-bottom: 0.3em; border-bottom: 1px solid var(--line); }
+.prose h3 { font-size: 1.2rem; margin: 1.8em 0 0.4em; }
+.prose h4 { font-size: 1.05rem; margin: 1.4em 0 0.3em; }
+.prose strong { color: var(--ink); font-weight: 600; }
+.prose a { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.prose ul { list-style: disc; padding-left: 1.3em; }
+.prose ol { list-style: decimal; padding-left: 1.4em; }
+.prose li { margin: 0.25em 0; padding-left: 0.15em; }
+.prose li::marker { color: var(--ink-3); }
+.prose li > :where(ul, ol) { margin: 0.25em 0; }
+.prose blockquote {
+  border-left: 3px solid var(--line-2);
+  padding: 0.1em 0 0.1em 1em;
+  color: var(--ink-2);
+  font-style: italic;
+}
+.prose hr { border: 0; border-top: 1px solid var(--line); margin: 2em 0; }
+.prose table { width: 100%; border-collapse: collapse; font-size: 0.92em; display: block; overflow-x: auto; }
+.prose th, .prose td { border: 1px solid var(--line); padding: 0.45em 0.7em; text-align: left; vertical-align: top; }
+.prose th { background: var(--sunken); color: var(--ink); font-weight: 600; }
+.prose :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 0.1em 0.35em;
+  color: var(--ink);
+}
+.prose img { border-radius: 8px; max-width: 100%; }
+.prose details {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.6em 1em;
+  background: var(--panel);
+}
+.prose summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+
+/* code blocks (rehype-pretty-code + shiki dual theme) */
+.prose figure[data-rehype-pretty-code-figure] { margin: 1em 0; }
+.prose pre {
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  line-height: 1.6;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  padding: 0.9em 0;
+  overflow-x: auto;
+  background: var(--sunken) !important;
+}
+.prose pre > code { display: grid; }
+.prose pre [data-line] { padding: 0 1.1em; }
+.prose pre code span { color: var(--shiki-light); }
+.dark .prose pre code span { color: var(--shiki-dark); }
+.prose [data-rehype-pretty-code-title] {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ink-3);
+  padding: 0.3em 0.2em;
+}
+
+.mermaid-wrap svg { max-width: 100%; height: auto; margin: 0 auto; display: block; }
+
+/* compact prose inside question cards */
+.prose-sm { font-size: 0.94rem; line-height: 1.65; }
+.prose-sm h2, .prose-sm h3 { font-size: 1.02rem; margin: 1.2em 0 0.3em; border: 0; padding: 0; font-family: var(--font-sans); font-weight: 650; }
+
+/* react-pdf text layer highlight */
+.pdf-hit { background: oklch(0.85 0.15 90 / 0.65); border-radius: 2px; color: transparent; }
+
+@media print {
+  html, body { background: white !important; color: black !important; }
+  .no-print { display: none !important; }
+  .print-open { display: block !important; }
+  .print-plain { box-shadow: none !important; border-color: #ddd !important; break-inside: avoid; }
+  main { padding: 0 !important; max-width: none !important; }
 }

@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local database (rebuild with `pnpm reindex`; user progress lives here too)
+/data/*.db
+/data/*.db-*
+# personal PDFs
+/library/*.pdf
+/public/pdf.worker.min.mjs
