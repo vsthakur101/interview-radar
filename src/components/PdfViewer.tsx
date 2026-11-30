@@ -185,7 +185,7 @@ export function PdfViewer({ rel, name, initialPage }: { rel: string; name: strin
         <div className="mx-1 min-w-0 flex-1 truncate font-serif text-[15px] text-ink">{name}</div>
 
         <form
-          className="flex items-center gap-1 text-sm text-ink-2"
+          className="flex shrink-0 items-center gap-1 text-sm whitespace-nowrap text-ink-2"
           onSubmit={(e) => {
             e.preventDefault();
             const n = Math.max(1, Math.min(num, Number(pageDraft) || page));

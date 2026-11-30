@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Interview Radar
 
-## Getting Started
+Local-only app for **daily, de-duplicated senior frontend interview questions** (7 yrs, India product
+companies + global). Each day's set lives in `content/daily/YYYY-MM-DD.md`; SQLite indexes it and
+keeps your progress, notes and bookmarks.
 
-First, run the development server:
+> Personal use only. Questions are rewritten in our own words with source links. Don't publish or
+> deploy `content/` or `data/`.
+
+## Daily workflow
+
+In Claude Code, inside this folder, say **"today's questions"** (or `/todays-questions`).
+Claude follows `.claude/skills/todays-questions/SKILL.md`:
+
+1. `pnpm stats` — see which categories are thin
+2. researches recent interview reports, writes `content/inbox/<date>.json`
+3. `pnpm ingest --dry-run` — exact + near-duplicate check against everything collected so far
+4. `pnpm ingest` — appends only new questions to today's markdown file
+
+## Run
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm dev          # http://localhost:3130
+pnpm build && pnpm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Scripts
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Command | What it does |
+|---|---|
+| `pnpm ingest [--dry-run] [--date YYYY-MM-DD] [--baseline]` | Dedupe the inbox file and write the day file |
+| `pnpm reindex` | Rebuild the search index from all markdown (keeps your progress) |
+| `pnpm stats` | Coverage by category, tags, companies, sources |
+| `pnpm test` | Similarity, markdown round-trip and ingest tests |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Pages
 
-## Learn More
+- **Today / Day** — cards grouped by category, hidden answer pointers, practiced/confident/revisit,
+  notes, bookmarks, keyboard (`j/k`, `space`, `p`, `c`, `r`, `s`, `n`), Export PDF (print),
+  Markdown view of the raw file
+- **Timeline** — heatmap + per-day category mix
+- **All questions** — full-text search (SQLite FTS5) + filters by category, type, difficulty,
+  status, company, tag
+- **Practice** — one at a time, self-rate 1–5; revisit/low-confidence come back first
+- **Library** — drop PDFs or `.md` files into `library/`; PDF reader with thumbnails, zoom,
+  find-in-PDF, night mode, remembers your page
+- **⌘K / `/`** — jump to any question, tag or day
 
-To learn more about Next.js, take a look at the following resources:
+## Dedupe
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`src/lib/similarity.ts`: stop-word-stripped token sets → fingerprint (exact match), plus Jaccard,
+containment and trigram similarity on FTS5 candidates. ≥ 0.8 Jaccard is auto-skipped; 0.55–0.8 must be
+resolved by marking `"variantOf": "<id>"` or `"force": true`, or by deleting the candidate.
