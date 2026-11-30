@@ -1,0 +1,265 @@
+[
+  {
+    "text": "Merge Intervals: given a list of [start, end] intervals, merge all overlapping ones",
+    "context": "Asked in the combined DSA + frontend design round of a senior frontend loop. Frontend framing to mention: merging booked calendar slots or highlighted text ranges.",
+    "category": "dsa",
+    "type": "coding",
+    "difficulty": "medium",
+    "tags": ["dsa"],
+    "companies": ["ServiceNow"],
+    "reportedAt": "2026-02",
+    "sources": [{ "url": "https://leetcode.com/discuss/post/7711064/servicenow-senior-software-engineer-fron-6gsw/", "title": "Senior Software Engineer - Frontend | ServiceNow | Interview Experience (Feb 2026) (LeetCode Discuss)" }],
+    "pointers": "```ts\nfunction merge(intervals: [number, number][]): [number, number][] {\n  if (intervals.length < 2) return intervals;\n  const sorted = [...intervals].sort((a, b) => a[0] - b[0]); // don't mutate input\n  const out: [number, number][] = [[...sorted[0]]];\n  for (const [s, e] of sorted.slice(1)) {\n    const last = out[out.length - 1];\n    if (s <= last[1]) last[1] = Math.max(last[1], e); // overlap (or touching)\n    else out.push([s, e]);\n  }\n  return out;\n}\n```\n- **Complexity:** O(n log n) for the sort, O(n) extra space.\n- **Clarify:** do touching intervals `[1,2],[2,3]` merge? (`<=` vs `<`). Are the intervals closed or half-open?\n- **Common bugs:** `sort()` without a comparator (sorts as strings), forgetting `Math.max` when one interval contains the next.\n- **Follow-ups:** insert a new interval into an already-merged sorted list in O(n) (or O(log n) to find the position); the minimum number of meeting rooms (sweep line or heap); merging text-selection ranges for highlight rendering."
+  },
+  {
+    "text": "Copy List with Random Pointer: deep-copy a linked list where each node also has a random pointer",
+    "category": "dsa",
+    "type": "coding",
+    "difficulty": "medium",
+    "tags": ["dsa", "memory"],
+    "companies": ["ServiceNow"],
+    "reportedAt": "2026-02",
+    "sources": [{ "url": "https://leetcode.com/discuss/post/7711064/servicenow-senior-software-engineer-fron-6gsw/", "title": "Senior Software Engineer - Frontend | ServiceNow | Interview Experience (Feb 2026) (LeetCode Discuss)" }],
+    "pointers": "**Approach 1, a hash map (say this first, it's clear):**\n```ts\nfunction copyRandomList(head: Node | null): Node | null {\n  const map = new Map<Node, Node>();\n  for (let n = head; n; n = n.next) map.set(n, new Node(n.val));\n  for (let n = head; n; n = n.next) {\n    const c = map.get(n)!;\n    c.next = n.next ? map.get(n.next)! : null;\n    c.random = n.random ? map.get(n.random)! : null;\n  }\n  return head ? map.get(head)! : null;\n}\n```\nO(n) time and O(n) space.\n\n**Approach 2, O(1) extra space:** interleave the copies (`A → A' → B → B'`), set `A'.random = A.random.next`, then split the two lists back apart (restoring the original).\n\n- **Frontend angle:** this is the core of `structuredClone` / a deep clone that handles **cycles and shared references**. A `Map` from original to copy is exactly how you avoid infinite recursion when cloning object graphs.\n- **Follow-ups:** write a `deepClone(obj)` that handles cycles, Dates, Maps and Sets; explain why `JSON.parse(JSON.stringify())` fails on these."
+  },
+  {
+    "text": "Maximum subarray sum (Kadane's algorithm), then return the subarray itself and handle the circular version",
+    "category": "dsa",
+    "type": "coding",
+    "difficulty": "medium",
+    "tags": ["dsa"],
+    "companies": ["ByteDance"],
+    "reportedAt": "2026",
+    "sources": [{ "url": "https://clear.glassdoor.nl/Interview/ByteDance-Interview-Questions-E1624196_P13.htm", "title": "ByteDance frontend engineer interview questions (Glassdoor)" }],
+    "pointers": "```ts\nfunction maxSubarray(a: number[]) {\n  let best = a[0], cur = a[0], start = 0, bestL = 0, bestR = 0;\n  for (let i = 1; i < a.length; i++) {\n    if (cur < 0) { cur = a[i]; start = i; }   // restart: a negative prefix only hurts\n    else cur += a[i];\n    if (cur > best) { best = cur; bestL = start; bestR = i; }\n  }\n  return { sum: best, range: [bestL, bestR] };\n}\n```\n- O(n) time, O(1) space. Initialize with `a[0]`, not 0, so an all-negative array works.\n- **Explain the invariant:** `cur` is the best sum of a subarray *ending at i*.\n- **Circular version:** `max(normalMax, total − minSubarray)`, except when every number is negative (then return `normalMax`).\n- **Follow-ups:** maximum product subarray (track both min and max); a 2D version (max-sum rectangle, O(n³)); the frontend analogue of finding the best contiguous time window in a metrics chart."
+  },
+  {
+    "text": "Given two identical DOM trees A and B and a node in A, find the corresponding node in B",
+    "category": "dsa",
+    "type": "coding",
+    "difficulty": "medium",
+    "tags": ["dsa", "dom"],
+    "companies": ["Meta"],
+    "reportedAt": "2022",
+    "sources": [
+      { "url": "https://prepfully.com/answers/matching-node-identification", "title": "How would you identify a matching node in DOM tree B, given a node from tree A? (Prepfully)" },
+      { "url": "https://www.glassdoor.co.in/Interview/Meta-Interview-E40772-RVW23092433.htm", "title": "Meta frontend interview review (Glassdoor)" }
+    ],
+    "pointers": "**Best answer, the path of indices (O(depth) time and space):**\n```ts\nfunction findTwin(rootA: Node, rootB: Node, target: Node): Node | null {\n  const path: number[] = [];\n  for (let n = target; n !== rootA; n = n.parentNode!) {\n    path.push(Array.prototype.indexOf.call(n.parentNode!.childNodes, n));\n  }\n  let cur: Node = rootB;\n  for (let i = path.length - 1; i >= 0; i--) cur = cur.childNodes[path[i]];\n  return cur;\n}\n```\n- `indexOf` is O(siblings); you can walk `previousSibling` instead to count the index.\n- **Alternative:** traverse both trees in lockstep (DFS or BFS) until you hit `target`. That's O(n), so mention why the path approach is better.\n- Clarify `childNodes` (includes text nodes) vs `children` (elements only), and use the same one in both passes.\n- **Follow-ups:** what if the trees are *not* identical (match by stable keys or IDs, like React's reconciliation); iterative vs recursive approaches and stack depth on very deep DOMs; doing it without `parentNode`."
+  },
+  {
+    "text": "Implement getElementsByClassName (or a tiny querySelectorAll for tag/class) by traversing the DOM yourself",
+    "category": "dsa",
+    "type": "coding",
+    "difficulty": "medium",
+    "tags": ["dsa", "dom", "polyfills"],
+    "companies": ["Dynatrace"],
+    "reportedAt": "2026-01",
+    "sources": [
+      { "url": "https://static.glassdoor.be/Interview/Dynatrace-Interview-E309684-RVW102479448.htm", "title": "Dynatrace senior frontend interview review — DOM tree traversal task (Glassdoor)" },
+      { "url": "https://www.greatfrontend.com/blog/data-structures-interview-questions-for-senior-frontend-engineers", "title": "Data Structures Interview Questions for Senior Frontend Engineers (GreatFrontEnd)" }
+    ],
+    "pointers": "```ts\nfunction getByClassName(root: Element, names: string): Element[] {\n  const wanted = names.trim().split(/\\s+/);\n  const out: Element[] = [];\n  const stack: Element[] = [...root.children].reverse(); // iterative DFS keeps document order\n  while (stack.length) {\n    const el = stack.pop()!;\n    if (wanted.every((c) => el.classList.contains(c))) out.push(el);\n    for (let i = el.children.length - 1; i >= 0; i--) stack.push(el.children[i]);\n  }\n  return out;\n}\n```\n- **Edge cases:** multiple class names must *all* match; exclude the root itself (native behaviour); preserve document order.\n- **Iterative vs recursive:** iteration avoids stack overflow on deep trees. A `TreeWalker` / `NodeIterator` is the built-in alternative.\n- **Complexity:** O(n · k), where k is the number of requested classes.\n- **Follow-ups:**\n  - native `getElementsByClassName` returns a *live* `HTMLCollection` while `querySelectorAll` returns a *static* `NodeList`; what does \"live\" imply?\n  - support a descendant selector like `div .card` (match right-to-left, like browsers do)\n  - find the nearest common ancestor of two nodes"
+  },
+  {
+    "text": "Implement an LRU cache with O(1) get and put, then use it to cache API responses in the UI",
+    "category": "dsa",
+    "type": "coding",
+    "difficulty": "medium",
+    "tags": ["dsa", "caching", "memory"],
+    "companies": [],
+    "reportedAt": "2026",
+    "sources": [{ "url": "https://www.greatfrontend.com/blog/data-structures-interview-questions-for-senior-frontend-engineers", "title": "Data Structures Interview Questions for Senior Frontend Engineers (GreatFrontEnd)" }],
+    "pointers": "**JS shortcut:** a `Map` keeps insertion order, so delete-and-reinsert marks an entry as recently used:\n```ts\nclass LRU<K, V> {\n  private m = new Map<K, V>();\n  constructor(private cap: number) {}\n  get(k: K): V | undefined {\n    if (!this.m.has(k)) return undefined;\n    const v = this.m.get(k)!;\n    this.m.delete(k); this.m.set(k, v);       // move to most-recent\n    return v;\n  }\n  set(k: K, v: V) {\n    this.m.delete(k); this.m.set(k, v);\n    if (this.m.size > this.cap) this.m.delete(this.m.keys().next().value!); // evict oldest\n  }\n}\n```\n- Interviewers may ask for the **classic version**: a hash map plus a doubly linked list with sentinel head and tail nodes. Know both, and why each operation is O(1).\n- **Frontend use:** caching autocomplete results, decoded images or rendered chart tiles. Add a TTL (store `expiresAt`) and a size-based limit (bytes, not entry count).\n- **Pitfalls:** caching promises vs values (cache the in-flight promise to dedupe concurrent requests, and evict it on rejection), and memory leaks from unbounded caches.\n- **Follow-up:** LFU, or why `WeakMap` isn't an LRU (no eviction control and no iteration)."
+  },
+  {
+    "text": "Build a Trie for autocomplete that returns the top-k suggestions for a prefix, ranked by frequency",
+    "category": "dsa",
+    "type": "coding",
+    "difficulty": "hard",
+    "tags": ["dsa", "search"],
+    "companies": [],
+    "reportedAt": "2026",
+    "sources": [{ "url": "https://www.greatfrontend.com/blog/data-structures-interview-questions-for-senior-frontend-engineers", "title": "Data Structures Interview Questions for Senior Frontend Engineers (GreatFrontEnd)" }],
+    "pointers": "```ts\ntype TNode = { kids: Map<string, TNode>; word?: string; freq: number };\nclass Trie {\n  root: TNode = { kids: new Map(), freq: 0 };\n  insert(word: string, freq = 1) {\n    let n = this.root;\n    for (const ch of word.toLowerCase()) {\n      if (!n.kids.has(ch)) n.kids.set(ch, { kids: new Map(), freq: 0 });\n      n = n.kids.get(ch)!;\n    }\n    n.word = word; n.freq += freq;\n  }\n  suggest(prefix: string, k = 5): string[] {\n    let n: TNode | undefined = this.root;\n    for (const ch of prefix.toLowerCase()) if (!(n = n.kids.get(ch))) return [];\n    const found: TNode[] = [];\n    const stack = [n];\n    while (stack.length) { const x = stack.pop()!; if (x.word) found.push(x); stack.push(...x.kids.values()); }\n    return found.sort((a, b) => b.freq - a.freq).slice(0, k).map((x) => x.word!);\n  }\n}\n```\n- The basic version collects the whole subtree, which costs O(subtree). **Optimisation:** cache the top-k at each node during insert, so a query costs O(prefix length + k) at the price of memory and update cost.\n- Use a min-heap of size k instead of a full sort when subtrees are large.\n- **Frontend angle:** when the client-side trie is worth it (small static datasets like countries or commands, ⌘K palettes) vs server search; memory cost; building it in a Web Worker.\n- **Follow-ups:** fuzzy matching (edit distance ≤ 1), Unicode and case folding, a compressed radix trie."
+  },
+  {
+    "text": "Given packages and their dependencies (a monorepo), return a valid build order or report a circular dependency",
+    "category": "dsa",
+    "type": "coding",
+    "difficulty": "medium",
+    "tags": ["dsa", "monorepo", "build-tooling"],
+    "companies": [],
+    "reportedAt": "2026",
+    "sources": [{ "url": "https://www.greatfrontend.com/blog/data-structures-interview-questions-for-senior-frontend-engineers", "title": "Data Structures Interview Questions for Senior Frontend Engineers (GreatFrontEnd)" }],
+    "pointers": "**Topological sort (Kahn's algorithm):**\n```ts\nfunction buildOrder(deps: Record<string, string[]>): string[] {\n  const indeg = new Map<string, number>(), users = new Map<string, string[]>();\n  for (const [pkg, ds] of Object.entries(deps)) {\n    indeg.set(pkg, (indeg.get(pkg) ?? 0) + ds.length);\n    for (const d of ds) {\n      if (!indeg.has(d)) indeg.set(d, 0);\n      users.set(d, [...(users.get(d) ?? []), pkg]);\n    }\n  }\n  const queue = [...indeg].filter(([, n]) => n === 0).map(([p]) => p), order: string[] = [];\n  while (queue.length) {\n    const p = queue.shift()!; order.push(p);\n    for (const u of users.get(p) ?? []) if (indeg.set(u, indeg.get(u)! - 1).get(u) === 0) queue.push(u);\n  }\n  if (order.length !== indeg.size) throw new Error('cycle detected');\n  return order;\n}\n```\n- O(V + E). Alternatively, DFS with white/grey/black colouring, which also lets you **report the actual cycle path** (better error messages).\n- **Senior follow-ups:**\n  - parallel builds: group the nodes by \"level\" so each wave can run concurrently, which is what Turborepo and Nx do\n  - incremental builds: only rebuild the affected sub-graph after a change, hashing inputs for the cache\n  - the same algorithm detects circular ES module imports (which cause `undefined` exports at runtime)"
+  },
+  {
+    "text": "Flatten a deeply nested array (and then a nested object into dot-path keys) without recursion",
+    "category": "javascript",
+    "type": "coding",
+    "difficulty": "easy",
+    "tags": ["javascript", "polyfills", "dsa"],
+    "companies": ["ServiceNow"],
+    "reportedAt": "2024-03",
+    "sources": [{ "url": "https://www.glassdoor.co.in/Interview/ServiceNow-Interview-E403326-RVW83081032.htm", "title": "ServiceNow front-end interview review (Glassdoor)" }],
+    "pointers": "```ts\nfunction flat(arr: unknown[], depth = Infinity): unknown[] {\n  const stack = arr.map((v) => [v, depth] as const);\n  const out: unknown[] = [];\n  while (stack.length) {\n    const [v, d] = stack.pop()!;\n    if (Array.isArray(v) && d > 0) stack.push(...v.map((x) => [x, d - 1] as const));\n    else out.push(v);\n  }\n  return out.reverse(); // the stack reverses order\n}\n\nfunction flattenObj(obj: object, prefix = ''): Record<string, unknown> {\n  const out: Record<string, unknown> = {};\n  const stack: [string, unknown][] = [[prefix, obj]];\n  while (stack.length) {\n    const [p, v] = stack.pop()!;\n    if (v && typeof v === 'object' && Object.keys(v).length) {\n      for (const [k, x] of Object.entries(v)) stack.push([p ? `${p}.${k}` : k, x]);\n    } else out[p] = v;\n  }\n  return out;\n}\n```\n- Mention native `arr.flat(Infinity)`, plus the `depth` parameter and the fact that native `flat` skips array **holes**.\n- **Why iterative:** deep nesting can blow the call stack.\n- **Edge cases:** empty arrays/objects (keep them as values?), arrays inside objects (`a.0.b` or `a[0].b`), Dates and nulls, cycles (track a `WeakSet` of visited objects).\n- **Follow-up:** the inverse, `unflatten({'a.b': 1})`, used for form libraries and i18n message files."
+  },
+  {
+    "text": "Implement throttle with leading and trailing options, and explain when to use throttle vs debounce vs requestAnimationFrame",
+    "category": "javascript",
+    "type": "coding",
+    "difficulty": "medium",
+    "tags": ["javascript", "events", "performance", "closures"],
+    "companies": ["ServiceNow"],
+    "reportedAt": "2024-03",
+    "sources": [{ "url": "https://www.glassdoor.co.in/Interview/ServiceNow-Interview-E403326-RVW83081032.htm", "title": "ServiceNow front-end interview review (Glassdoor)" }],
+    "pointers": "```ts\nfunction throttle<A extends unknown[]>(fn: (...a: A) => void, wait: number, { leading = true, trailing = true } = {}) {\n  let last = 0, timer: ReturnType<typeof setTimeout> | null = null, pending: A | null = null;\n  const invoke = (args: A) => { last = Date.now(); fn(...args); };\n  const throttled = (...args: A) => {\n    const now = Date.now();\n    if (!last && !leading) last = now;\n    const remaining = wait - (now - last);\n    if (remaining <= 0) {\n      if (timer) { clearTimeout(timer); timer = null; }\n      invoke(args);\n    } else if (trailing) {\n      pending = args;\n      timer ??= setTimeout(() => {\n        timer = null;\n        if (pending) { invoke(pending); pending = null; }\n        if (!leading) last = 0;\n      }, remaining);\n    }\n  };\n  throttled.cancel = () => { if (timer) clearTimeout(timer); timer = null; pending = null; last = 0; };\n  return throttled;\n}\n```\n- **Throttle:** at most once per interval, good for scroll position or resize-driven analytics. **Debounce:** run after the activity stops, good for search input. **rAF:** at most once per frame, best for visual updates driven by pointer or scroll.\n- Trailing calls must use the **latest** arguments. Preserve `this` if it's used as a method.\n- `cancel` / `flush` APIs matter for React effects (clean up on unmount).\n- **Follow-up:** why throttled scroll handlers are often unnecessary now (IntersectionObserver, CSS `scroll-timeline`, `position: sticky`)."
+  },
+  {
+    "text": "Write polyfills for Promise.allSettled and Promise.any (including AggregateError), and explain how they differ from Promise.all and Promise.race",
+    "category": "javascript",
+    "type": "coding",
+    "difficulty": "medium",
+    "tags": ["javascript", "promises", "polyfills", "async"],
+    "companies": ["Zepto"],
+    "reportedAt": "2025",
+    "sources": [{ "url": "https://javascript.plainenglish.io/from-promises-to-toasts-cracking-frontend-interviews-at-zepto-sde-2-role-fd67c12b6028", "title": "From promises to toasts: Zepto SDE-2 frontend interviews (JavaScript in Plain English)" }],
+    "pointers": "```ts\nfunction allSettled<T>(items: Iterable<T | PromiseLike<T>>) {\n  return Promise.all([...items].map((p) =>\n    Promise.resolve(p).then(\n      (value) => ({ status: 'fulfilled' as const, value }),\n      (reason) => ({ status: 'rejected' as const, reason }),\n    )));\n}\n\nfunction any<T>(items: Iterable<T | PromiseLike<T>>): Promise<T> {\n  const list = [...items];\n  return new Promise((resolve, reject) => {\n    if (!list.length) return reject(new AggregateError([], 'All promises were rejected'));\n    const errors: unknown[] = new Array(list.length);\n    let rejected = 0;\n    list.forEach((p, i) => Promise.resolve(p).then(resolve, (e) => {\n      errors[i] = e;\n      if (++rejected === list.length) reject(new AggregateError(errors, 'All promises were rejected'));\n    }));\n  });\n}\n```\n| | settles when | result |\n|---|---|---|\n| `all` | all fulfil / first rejects | values / first error |\n| `allSettled` | all settle | status objects |\n| `race` | first settles | that value or error |\n| `any` | first fulfils / all reject | value / AggregateError |\n\n- Wrap inputs with `Promise.resolve` so plain values and thenables work; accept any **iterable**, not just arrays.\n- Keep result **order** by index, not by completion time.\n- **Use cases:** `any` for fastest-mirror or CDN fallback; `allSettled` for dashboard widgets that may fail independently."
+  },
+  {
+    "text": "Build a promise-based toast notification system: toast.promise(p, {loading, success, error}), stacking, auto-dismiss and accessibility",
+    "category": "lld",
+    "type": "lld",
+    "difficulty": "medium",
+    "tags": ["lld-machine-coding", "component-api", "a11y", "promises", "state-management"],
+    "companies": ["Zepto"],
+    "reportedAt": "2025",
+    "sources": [{ "url": "https://javascript.plainenglish.io/from-promises-to-toasts-cracking-frontend-interviews-at-zepto-sde-2-role-fd67c12b6028", "title": "From promises to toasts: Zepto SDE-2 frontend interviews (JavaScript in Plain English)" }],
+    "pointers": "**API design first:**\n```ts\ntoast('Saved');                         // returns id\ntoast.error('Failed', { duration: 6000, action: { label: 'Retry', onClick } });\ntoast.promise(save(), { loading: 'Saving…', success: (r) => `Saved ${r.name}`, error: (e) => e.message });\ntoast.dismiss(id);\n```\n- **Architecture:** a tiny external store (subscribe/getSnapshot) so `toast()` can be called from anywhere, even outside React; `<Toaster />` reads it with `useSyncExternalStore`.\n- `toast.promise` creates a loading toast, then **updates the same id** on settle (no flicker) and returns the original promise.\n- **Timers:** pause on hover and focus and while the tab is hidden; errors stay longer, and loading toasts never auto-dismiss.\n- **Layout:** cap visible toasts (3) and queue the rest; stack with transforms; animate enter and exit; respect `prefers-reduced-motion`.\n- **A11y:** a `role=\"status\"` (polite) region for info, `role=\"alert\"` for errors; don't steal focus; dismissible with Esc or a close button; keyboard-reachable actions.\n- **Follow-ups:** deduping identical toasts, swipe-to-dismiss on mobile, SSR safety (render the Toaster in a client component)."
+  },
+  {
+    "text": "Design a nested comments system (Reddit-style threads): data model, lazy-loading replies, collapse, and real-time new comments",
+    "category": "hld",
+    "type": "hld",
+    "difficulty": "hard",
+    "tags": ["system-design-hld", "pagination", "state-management", "real-time", "virtualization"],
+    "companies": ["ServiceNow"],
+    "reportedAt": "2026-02",
+    "sources": [{ "url": "https://leetcode.com/discuss/post/7711064/servicenow-senior-software-engineer-fron-6gsw/", "title": "Senior Software Engineer - Frontend | ServiceNow | Interview Experience (Feb 2026) (LeetCode Discuss)" }],
+    "pointers": "**Requirements:** depth limit? Sorting (top/new)? Thousands of comments? Edits and deletes, mentions, real-time?\n\n**Data model:** the API returns a **flat** list `{id, parentId, depth, childCount, cursor}` per page; the client keeps it normalized (`byId`, `childrenIds[parentId]`). This avoids deeply nested JSON and makes updates O(1).\n\n**Loading:**\n- First load: top-level comments plus the first 2–3 replies each.\n- \"Load 12 more replies\" uses cursor pagination per parent.\n- Past depth N, show \"Continue this thread →\", which re-roots the view.\n\n**Rendering:** a recursive `<Comment>` component that is memoized by id, so a new reply re-renders only its branch. Collapse state lives in a `Set` keyed by id. For huge threads, flatten the visible tree into a list and **virtualize** it.\n\n**Writes:** optimistic insert under the parent with a temp id, then reconcile; edits and deletes keep a tombstone (\"[deleted]\") so replies keep their parent.\n\n**Real-time:** subscribe per thread; new top-level comments show a \"3 new comments\" pill instead of jumping the scroll.\n\n**A11y:** `role=tree` / `treeitem` or nested lists with `aria-expanded`; keyboard collapse.\n\n**Follow-ups:** moderation, spam rate limits, permalink to a deep comment (fetch its ancestors)."
+  },
+  {
+    "text": "Design the frontend of an OTT streaming app's home page and player: content rails, image and video prefetching, and adaptive bitrate",
+    "category": "hld",
+    "type": "hld",
+    "difficulty": "hard",
+    "tags": ["system-design-hld", "media", "performance", "caching", "web-vitals"],
+    "companies": ["JioHotstar"],
+    "reportedAt": "2025",
+    "sources": [{ "url": "https://javascript.plainenglish.io/jiohotstar-sde-2-frontend-interview-questions-60-lpa-full-experience-64a3d09d5b49", "title": "JioHotstar SDE-2 frontend interview questions (JavaScript in Plain English)" }],
+    "pointers": "**Home page:**\n- A server-driven layout (the API returns a list of rails and their types) so the content team can reorder without a deploy.\n- SSR or streaming for the first rails; lazy-load lower rails on scroll.\n- Rails are horizontally virtualized; artwork uses responsive `srcset`, AVIF/WebP and `loading=lazy`, except the hero image (`fetchpriority=high`), which is the LCP element.\n- Prefetch the detail page data on hover or focus (on TV: on D-pad focus).\n\n**Player:**\n- HLS or DASH through MSE (hls.js / shaka). **ABR** picks a rendition from bandwidth and buffer health; start low for a fast first frame, then ramp up.\n- DRM via EME (Widevine/FairPlay); the license request is a separate auth path.\n- Resume position syncs every ~10s plus on pause or unload (`sendBeacon`).\n- Thumbnails on seek come from sprite sheets or WebVTT.\n\n**Scale for India:** low-end Android and 3G, so keep the JS budget small, use data-saver modes, and degrade gracefully when autoplay previews are disabled.\n\n**Observability:** video start time, rebuffer ratio, bitrate switches, errors per CDN, plus Web Vitals for the browse pages.\n\n**Follow-ups:** live sports (low-latency HLS, a scorecard via WebSocket during traffic spikes of millions of viewers); TV / 10-foot UI focus management."
+  },
+  {
+    "text": "Design a micro-frontend architecture with Module Federation: shared dependencies, routing, versioning and when NOT to use micro-frontends",
+    "category": "architecture",
+    "type": "hld",
+    "difficulty": "hard",
+    "tags": ["micro-frontends", "build-tooling", "design-system", "ci-cd", "state-management"],
+    "companies": ["Razorpay"],
+    "reportedAt": "2026-04",
+    "sources": [
+      { "url": "https://leetcode.com/discuss/post/7875306/razorpay-interview-experience-1-yoe-reje-d6c4", "title": "Razorpay Interview Experience | Frontend (LeetCode Discuss) — microfrontend architecture discussion" },
+      { "url": "https://www.greatfrontend.com/blog/micro-frontends-interview-questions", "title": "Micro-Frontends Interview Questions (2026) (GreatFrontEnd)" }
+    ],
+    "pointers": "- **Why at all:** micro-frontends solve an *organisational* problem (independent teams that deploy separately), not a technical one. With fewer than about 3 teams, a modular monolith or monorepo is usually better.\n- **Composition options:**\n  - build-time packages: simple, but no independent deploys\n  - runtime Module Federation: a remote `remoteEntry.js` loaded by the host\n  - single-spa: routing and orchestration\n  - Web Components: framework-agnostic islands\n  - iframes: strong isolation, poor UX\n- **Shared dependencies:** React and the design system as `singleton` with a `requiredVersion` range, otherwise you get two Reacts and broken hooks. Version skew is the #1 production incident.\n- **Routing:** the shell owns top-level routes; each micro-frontend owns its sub-routes. Navigation happens through the shell's router, never `window.location`.\n- **Communication:** URL plus custom events or a tiny typed event bus. Avoid a shared global store; it recouples the teams.\n- **Contracts:** typed props for each remote (publish its `.d.ts`), contract tests, and a fallback UI when a remote fails to load (error boundary plus a retry).\n- **Performance:** duplicate dependencies and waterfalls of remote loads, so preload remotes for likely routes and set a bundle budget per micro-frontend.\n- **Rollout:** strangler pattern from the monolith, one route at a time; canary releases per remote.\n- **Mention:** Native Federation / Vite plugins, and Module Federation 2.0's runtime and type hints."
+  },
+  {
+    "text": "Monorepo for 6 frontend apps and a shared UI kit: pnpm workspaces vs Turborepo vs Nx. How do you keep CI fast?",
+    "category": "tooling",
+    "type": "scenario",
+    "difficulty": "medium",
+    "tags": ["monorepo", "build-tooling", "ci-cd", "design-system"],
+    "companies": [],
+    "reportedAt": "2026",
+    "sources": [{ "url": "https://www.techinterview.org/post/3233475109/frontend-build-tools-vite-turbopack-2026/", "title": "Frontend Build Tools: Vite, Turbopack, and the Modern Pipeline (2026)" }],
+    "pointers": "- **Start simple:** pnpm workspaces (strict `node_modules`, `workspace:*` protocol, a single lockfile). Add **Turborepo** once build times hurt (often around 5+ apps) for task pipelines plus local and remote caching. Choose **Nx** if you also want generators, module-boundary lint rules and a richer project graph.\n- **CI speed:**\n  - `--filter=...[origin/main]` / `nx affected`: only build and test what changed (and its dependents)\n  - remote cache keyed by input hashes (source, lockfile, env vars): unchanged packages are cache hits\n  - parallelism by dependency level; split slow e2e tests into shards\n- **Package boundaries:** internal packages expose an `exports` field; apps can't import another app; lint the import graph.\n- **Shared UI kit:** either consume its source directly (just-in-time transpile, fast iteration) or build it with tsup (`compiled`). Explain the trade-off for type-check speed and the use of TS project references.\n- **Versioning:** internal packages unversioned (`workspace:*`); published ones via changesets.\n- **Pitfalls:** phantom dependencies, cache poisoning from undeclared env vars, one giant `tsconfig` slowing the IDE, and Dependabot PR storms (group updates)."
+  },
+  {
+    "text": "Vite vs webpack: why is Vite's dev server fast, and what actually matters for the production build (tree shaking, code splitting, chunking)?",
+    "category": "tooling",
+    "type": "conceptual",
+    "difficulty": "medium",
+    "tags": ["build-tooling", "bundle-size", "performance"],
+    "companies": [],
+    "reportedAt": "2026",
+    "sources": [{ "url": "https://www.greatfrontend.com/blog/frontend-build-tools-interview-questions-vite-webpack-and-bundling", "title": "Frontend Build Tools Interview Questions: Vite, webpack, and Bundling (GreatFrontEnd)" }],
+    "pointers": "- **Dev speed:** Vite serves source as native ESM on demand, so the browser requests only the modules the current page imports, with no up-front bundle. Dependencies are pre-bundled once (esbuild/Rolldown), and HMR is per module. webpack bundles the whole graph first (it has improved with caching, and Rspack and Turbopack close the gap).\n- **Production:** Vite bundles with Rollup or Rolldown. What matters there:\n  - **tree shaking:** needs ESM plus `\"sideEffects\": false` in libraries; CommonJS or barrel files with side effects defeat it\n  - **code splitting:** route-level `import()`, splitting off heavy widgets, and avoiding one giant vendor chunk that busts the cache on every dependency bump\n  - **modern targets:** ship ES2020+ and drop unnecessary polyfills\n  - **long-term caching:** content hashes and stable chunk names\n- **When webpack still wins:** deep custom loaders and plugins, Module Federation maturity, legacy setups.\n- **Gotchas with Vite:** dev uses ESM and prod uses a bundle, so a bug can appear only in prod. Large linked monorepos need `optimizeDeps` tuning, and request waterfalls in dev appear with thousands of modules.\n- **Senior signal:** \"I measure first\" with a bundle analyzer and coverage tab, not tool-switching for its own sake."
+  },
+  {
+    "text": "The main JS bundle grew 40% in a quarter. How do you find what grew and stop it from happening again?",
+    "category": "performance",
+    "type": "scenario",
+    "difficulty": "medium",
+    "tags": ["performance", "bundle-size", "build-tooling", "ci-cd"],
+    "companies": [],
+    "reportedAt": "2026",
+    "sources": [{ "url": "https://www.techinterview.org/post/3233475204/frontend-bundle-size-optimization/", "title": "Frontend Bundle Size Optimization (techinterview.org)" }],
+    "pointers": "**Find it:**\n- Bundle analyzer (rollup-plugin-visualizer / webpack-bundle-analyzer / source-map-explorer) on old vs new builds; diff by package.\n- Common culprits:\n  - duplicate library versions (two `date-fns`, `lodash` + `lodash-es`)\n  - a barrel import pulling in a whole icon set\n  - moment locales\n  - a polyfill target set too low\n  - a heavy library imported in a shared layout instead of lazily\n- Chrome Coverage tab: how much shipped JS is unused on first load.\n\n**Fix:**\n- per-icon imports and `sideEffects` hygiene\n- `import()` for editors, charts and maps behind interaction\n- dedupe through lockfile overrides\n- replace heavy libraries (date-fns → `Intl`, lodash → native methods)\n- move work to the server (RSC) where the framework allows\n\n**Prevent it:**\n- **budgets in CI:** size-limit / bundlewatch fail the PR, or comment the diff on it\n- a dependency review checklist (bundlephobia size, ESM?, tree-shakable?)\n- RUM tracking of JS bytes and TBT/INP per release\n\n**Senior framing:** tie it to user impact (each ~100KB of JS costs measurable time on low-end Android) and make the budget a team agreement, not a gate one person owns."
+  },
+  {
+    "text": "Explain React's reconciliation and Fiber: how keys work, why index keys break state, and what concurrent rendering changes",
+    "category": "react",
+    "type": "conceptual",
+    "difficulty": "hard",
+    "tags": ["react", "rendering", "performance"],
+    "companies": ["JioHotstar"],
+    "reportedAt": "2025",
+    "sources": [{ "url": "https://javascript.plainenglish.io/jiohotstar-sde-2-frontend-interview-questions-60-lpa-full-experience-64a3d09d5b49", "title": "JioHotstar SDE-2 frontend interview questions — web performance + React internals" }],
+    "pointers": "- **Render phase vs commit phase:** render builds a new Fiber tree (pure, interruptible); commit applies the DOM mutations, then runs layout effects, then passive effects.\n- **Diffing heuristics:** a different element type means the subtree is torn down and remounted; the same type means props are updated. In lists, `key` decides identity.\n- **Index keys:** inserting at the top shifts every index, so React reuses the wrong component instances. Uncontrolled inputs keep stale values and local state jumps between rows. Use stable ids. A `key` change can also be used *intentionally* to reset state.\n- **Fiber:** a linked tree of units of work with priorities (lanes); React can pause, resume or abandon rendering work.\n- **Concurrent rendering:** `startTransition` / `useDeferredValue` mark updates as interruptible, so typing stays responsive while a big list re-renders. Suspense can show previous UI instead of a fallback during transitions.\n- **React Compiler:** auto-memoizes, which reduces the need for `useMemo` / `useCallback`; know what it can't fix (bad state placement).\n- **Follow-ups:** why `setState` in render loops; Strict Mode double-invoking; why the context value identity causes re-renders."
+  },
+  {
+    "text": "LCP is 4.2s on mid-range Android over 4G for your landing page. Walk through how you'd diagnose and get it under 2.5s",
+    "category": "performance",
+    "type": "scenario",
+    "difficulty": "hard",
+    "tags": ["performance", "web-vitals", "rendering", "caching", "ssr"],
+    "companies": ["JioHotstar"],
+    "reportedAt": "2025",
+    "sources": [{ "url": "https://javascript.plainenglish.io/jiohotstar-sde-2-frontend-interview-questions-60-lpa-full-experience-64a3d09d5b49", "title": "JioHotstar SDE-2 frontend interview questions — web performance round" }],
+    "pointers": "**Break LCP into its four parts** (the `web-vitals` attribution build gives them):\n1. **TTFB:** slow server or no CDN → edge caching, streaming SSR, fewer redirects, early hints (103).\n2. **Resource load delay:** the LCP image is discovered late (CSS background, JS-rendered, lazy-loaded) → put it in HTML as `<img>`, `fetchpriority=\"high\"`, `<link rel=preload>`, and never `loading=lazy` on the hero.\n3. **Resource load time:** bytes → AVIF/WebP, correct `srcset`/`sizes`, an image CDN, compression.\n4. **Element render delay:** render-blocking CSS/JS or a client-rendered hero → inline critical CSS, `defer` scripts, SSR the hero, font `display: swap` plus preload.\n\n**Process:**\n- check field data (CrUX/RUM at p75, by device) before lab\n- reproduce with throttling\n- fix the biggest part first\n- verify in the field after the release (28-day CrUX lag, or your own RUM)\n\n**Watch for:**\n- A/B testing or personalization scripts hiding the page (anti-flicker snippets)\n- cookie consent banners becoming the LCP element\n- a hydration cost that moves the problem to INP"
+  },
+  {
+    "text": "Implement a strongly typed EventEmitter (on, off, once, emit) in TypeScript so event names and payloads are checked at compile time",
+    "category": "typescript",
+    "type": "coding",
+    "difficulty": "medium",
+    "tags": ["typescript", "generics", "events", "lld-machine-coding"],
+    "companies": [],
+    "reportedAt": "2026",
+    "sources": [{ "url": "https://www.greatfrontend.com/blog/frontend-lld-react-machine-coding-questions", "title": "Frontend LLD Interview Guide: Low-Level Design for Frontend Devs (GreatFrontEnd)" }],
+    "pointers": "```ts\ntype Handler<P> = (payload: P) => void;\n\nclass Emitter<Events extends Record<string, unknown>> {\n  private map = new Map<keyof Events, Set<Handler<any>>>();\n\n  on<K extends keyof Events>(type: K, fn: Handler<Events[K]>): () => void {\n    (this.map.get(type) ?? this.map.set(type, new Set()).get(type)!).add(fn);\n    return () => this.off(type, fn);              // unsubscribe handle\n  }\n  off<K extends keyof Events>(type: K, fn: Handler<Events[K]>) { this.map.get(type)?.delete(fn); }\n  once<K extends keyof Events>(type: K, fn: Handler<Events[K]>) {\n    const off = this.on(type, (p) => { off(); fn(p); });\n    return off;\n  }\n  emit<K extends keyof Events>(type: K, ...[payload]: Events[K] extends void ? [] : [Events[K]]) {\n    for (const fn of [...(this.map.get(type) ?? [])]) fn(payload as Events[K]); // copy: handlers may unsubscribe\n  }\n}\n\nconst bus = new Emitter<{ login: { userId: string }; logout: void }>();\nbus.emit('logout');                // ok, no payload\nbus.emit('login', { userId: 'u1' }); // checked\n```\n- Iterate over a **copy** so `once`/`off` during emit doesn't skip handlers.\n- Error isolation: should one throwing handler stop the others? (Wrap each in try/catch and report.)\n- **Follow-ups:**\n  - wildcard listeners\n  - async `emit` that awaits handlers\n  - memory leaks: forgotten subscriptions in React (return `off` from `useEffect`)\n  - when to use a native `EventTarget` + `CustomEvent` instead"
+  },
+  {
+    "text": "Team-fit round: why are you leaving, why this company, and how does your experience map to this team's domain?",
+    "category": "behavioral",
+    "type": "behavioral",
+    "difficulty": "easy",
+    "tags": ["behavioral", "stakeholders"],
+    "companies": ["Microsoft"],
+    "reportedAt": "2026-10",
+    "sources": [{ "url": "https://leetcode.com/discuss/post/8594551/", "title": "Microsoft SWE II, Frontend, Oct 2026 (LeetCode Discuss)" }],
+    "pointers": "- **Why leaving:** forward-looking, never bitter. \"I've taken X as far as I can; I want Y (scale, domain, ownership) that this role offers.\"\n- **Why this company:** be specific to the *team*. Read the job description and product, then name the problem you find interesting (for that Microsoft team, trust in financial numbers shown to users means correctness, data freshness indicators and clear error states).\n- **Domain mapping:** pick 2 projects and translate them into their language (\"I built a reconciliation dashboard where stale data had to be flagged, which is similar to…\").\n- Have **questions ready** that show judgement: how they measure quality, the on-call model, how frontend and backend contracts are owned.\n- **Note:** the report said this \"team-fit\" round still included 2 technical questions, so stay warmed up on coding."
+  },
+  {
+    "text": "Tell me about the most technically complex problem you solved and how it benefited the business",
+    "category": "behavioral",
+    "type": "behavioral",
+    "difficulty": "medium",
+    "tags": ["behavioral", "ownership", "leadership", "stakeholders"],
+    "companies": [],
+    "reportedAt": "2026",
+    "sources": [{ "url": "https://clear.glassdoor.nl/Interview/senior-frontend-engineer-interview-questions-SRCH_KO0,24_IP104.htm", "title": "Senior Frontend Engineer interview questions (Glassdoor)" }],
+    "pointers": "- Choose a problem with **real ambiguity and trade-offs**: a performance overhaul, a migration (CRA→Vite, Pages→App Router), a design-system rollout, offline sync, a real-time feature. Avoid one that was only hard because of a bug.\n- **Structure:** context and constraints → options considered (2–3, with why you rejected them) → what *you* did (code + influence) → measurable result → what you'd do differently.\n- **Business link:** convert tech metrics into outcomes, e.g. LCP 3.8s → 1.9s gave +6% conversion, or the migration cut CI from 25 to 7 minutes and saved N engineer-hours a week.\n- Show seniority: you de-risked it (spike, feature flags, incremental rollout), brought others along (RFC, pairing), and left it maintainable (docs, tests, ownership).\n- Expect drill-down: \"why not X?\", \"what broke in rollout?\", \"how did you measure?\" Know the numbers."
+  }
+]
