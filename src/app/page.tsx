@@ -4,10 +4,12 @@ import { getDayQuestions, getDays } from "@/lib/queries";
 import { today } from "@/lib/paths";
 import { prettyDate } from "@/lib/daymd";
 
-export default async function TodayPage() {
+export default async function TodayPage({ searchParams }: PageProps<"/">) {
+  const sp = await searchParams;
+  const run = typeof sp.run === "string" ? Number(sp.run) || undefined : undefined;
   const day = today();
   const qs = getDayQuestions(day);
-  if (qs.length > 0) return <DayView day={day} questions={qs} isToday />;
+  if (qs.length > 0) return <DayView day={day} questions={qs} isToday run={run} />;
 
   const latest = getDays().find((d) => d.day !== "baseline");
   if (!latest) return <DayView day={day} questions={[]} isToday />;

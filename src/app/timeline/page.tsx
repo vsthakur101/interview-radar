@@ -3,6 +3,7 @@ import { getDays } from "@/lib/queries";
 import { prettyDate } from "@/lib/daymd";
 import { CATEGORIES, categoryOf } from "@/lib/taxonomy";
 import { today } from "@/lib/paths";
+import { runTime } from "@/components/RunTabs";
 
 export const metadata = { title: "Timeline" };
 
@@ -70,7 +71,8 @@ export default function TimelinePage() {
       <section className="mt-10 space-y-2">
         {dated.length === 0 && <p className="text-ink-2">No days yet. Ask Claude for today&apos;s questions to start.</p>}
         {dated.map((d) => (
-          <Link key={d.day} href={`/day/${d.day}`} className="group flex items-center gap-5 rounded-xl border border-transparent px-4 py-3.5 transition hover:border-line hover:bg-panel">
+          <div key={d.day} className="rounded-xl border border-transparent transition hover:border-line hover:bg-panel">
+          <Link href={`/day/${d.day}`} className="group flex items-center gap-5 px-4 py-3.5">
             <div className="w-40 shrink-0">
               <div className="font-serif text-lg text-ink">{prettyDate(d.day)}</div>
               <div className="text-xs text-ink-3 tabular-nums">
@@ -93,6 +95,24 @@ export default function TimelinePage() {
                 ))}
             </div>
           </Link>
+          {d.batches.length > 1 && (
+            <ol className="ml-4 border-l border-line pb-3 pl-4 sm:ml-[11.25rem]">
+              {d.batches.map((b, i) => (
+                <li key={b.n}>
+                  <Link href={`/day/${d.day}?run=${b.n}`} className="flex items-center gap-3 rounded-lg py-1.5 pr-3 text-sm text-ink-2 transition hover:text-ink">
+                    <span className={`size-2 shrink-0 rounded-full ${i === d.batches.length - 1 ? "bg-accent" : "bg-line-2"}`} />
+                    <span className="w-14 shrink-0 font-medium text-ink">Run {b.n}</span>
+                    <span className="w-16 shrink-0 text-xs text-ink-3 tabular-nums">{runTime(b.at)}</span>
+                    <span className="min-w-0 flex-1 truncate">{b.label ?? Object.keys(b.categories).map((c) => categoryOf(c).short).join(", ")}</span>
+                    <span className="shrink-0 text-xs text-ink-3 tabular-nums">
+                      {b.count} q · {b.done} done
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          )}
+          </div>
         ))}
       </section>
     </main>

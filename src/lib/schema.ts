@@ -33,4 +33,11 @@ export type Question = Omit<Candidate, "force"> & {
   fingerprint: string;
   day: string; // YYYY-MM-DD or "baseline"
   position: number;
+  /** Which collection run of that day added it (1, 2, …). */
+  batch: number;
+  /** ISO timestamp of the run. */
+  addedAt?: string;
 };
+
+/** One collection run within a day. */
+export type BatchInfo = { n: number; at?: string; label?: string; count: number };

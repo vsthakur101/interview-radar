@@ -3,7 +3,7 @@
 // losslessly, while staying pleasant to read in any markdown viewer.
 
 import { CATEGORIES, categoryOf, categoryOrder } from "./taxonomy";
-import type { Question } from "./schema";
+import type { BatchInfo, Question } from "./schema";
 
 const DIFF_LABEL = { easy: "Easy", medium: "Medium", hard: "Hard" } as const;
 
@@ -24,8 +24,21 @@ export function sortQuestions(qs: Question[]): Question[] {
   );
 }
 
-export function renderDay(day: string, questions: Question[]): string {
+/** Batches present in a set of questions, with labels from the day's frontmatter. */
+export function batchesOf(questions: Question[], labels: Record<number, string> = {}): BatchInfo[] {
+  const m = new Map<number, BatchInfo>();
+  for (const q of questions) {
+    const b = m.get(q.batch) ?? { n: q.batch, count: 0, at: q.addedAt, label: labels[q.batch] };
+    b.count++;
+    if (q.addedAt && (!b.at || q.addedAt < b.at)) b.at = q.addedAt;
+    m.set(q.batch, b);
+  }
+  return [...m.values()].sort((a, b) => a.n - b.n);
+}
+
+export function renderDay(day: string, questions: Question[], labels: Record<number, string> = {}): string {
   const qs = sortQuestions(questions);
+  const batches = batchesOf(qs, labels);
   const tags = [...new Set(qs.flatMap((q) => q.tags))].sort();
   const sources = new Set(qs.flatMap((q) => q.sources.map((s) => s.url)));
   const companies = [...new Set(qs.flatMap((q) => q.companies))].sort();
@@ -37,6 +50,7 @@ export function renderDay(day: string, questions: Question[]): string {
   out.push(`sources: ${sources.size}`);
   out.push(`tags: [${tags.join(", ")}]`);
   if (companies.length) out.push(`companies: [${companies.map((c) => JSON.stringify(c)).join(", ")}]`);
+  out.push(`batches: ${JSON.stringify(batches)}`);
   out.push("---");
   out.push("");
   out.push(
@@ -47,6 +61,7 @@ export function renderDay(day: string, questions: Question[]): string {
   out.push("");
   out.push(
     `> ${qs.length} questions · ${sources.size} sources` +
+      (batches.length > 1 ? ` · ${batches.length} runs` : "") +
       (companies.length ? ` · reported at ${companies.slice(0, 8).join(", ")}` : ""),
   );
 
@@ -70,6 +85,8 @@ export function renderDay(day: string, questions: Question[]): string {
         sources: q.sources,
         variantOf: q.variantOf,
         position: q.position,
+        batch: q.batch,
+        addedAt: q.addedAt,
       };
       out.push("");
       out.push(`### ${n}. ${q.text.replace(/\s*\n\s*/g, " ")}`);
@@ -86,6 +103,7 @@ export function renderDay(day: string, questions: Question[]): string {
       ];
       if (q.companies.length) bits.push(`Seen at: ${q.companies.join(", ")}`);
       if (q.reportedAt) bits.push(`Reported: ${q.reportedAt}`);
+      if (batches.length > 1) bits.push(`Run ${q.batch}`);
       bits.push(q.sources.map((s, i) => `[source${q.sources.length > 1 ? " " + (i + 1) : ""}](${s.url})`).join(" "));
       out.push(bits.join(" · "));
       out.push("");
@@ -127,6 +145,8 @@ export function parseDay(day: string, source: string): Question[] {
         reportedAt: m.reportedAt,
         sources: m.sources ?? [],
         variantOf: m.variantOf,
+        batch: m.batch ?? 1,
+        addedAt: m.addedAt,
         pointers: cur.pointers.join("\n").trim(),
       });
     }
@@ -167,6 +187,19 @@ export function parseDay(day: string, source: string): Question[] {
   }
   flush();
   return out;
+}
+
+/** Run labels stored in the frontmatter `batches:` line. */
+export function parseBatchLabels(source: string): Record<number, string> {
+  const fm = source.match(/^---\n([\s\S]*?)\n---/);
+  const line = fm?.[1].split("\n").find((l) => l.startsWith("batches: "));
+  if (!line) return {};
+  try {
+    const list = JSON.parse(line.slice("batches: ".length)) as BatchInfo[];
+    return Object.fromEntries(list.filter((b) => b.label).map((b) => [b.n, b.label!]));
+  } catch {
+    return {};
+  }
 }
 
 export function categoryLabel(id: string) {

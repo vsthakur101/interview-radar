@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getDb } from "./db";
 import { paths } from "./paths";
-import type { Question } from "./schema";
+import type { BatchInfo, Question } from "./schema";
 import { ftsQuery } from "./similarity";
 import { categoryOrder } from "./taxonomy";
 
@@ -21,7 +21,7 @@ export type QuestionView = Question & {
 type Row = {
   id: string; fingerprint: string; text: string; context: string | null; category: string; type: string;
   difficulty: string; day: string; position: number; pointers: string; reported_at: string | null;
-  variant_of: string | null; status: string | null; confidence: number | null; review_count: number | null;
+  variant_of: string | null; batch: number; added_at: string | null; status: string | null; confidence: number | null; review_count: number | null;
   last_reviewed_at: string | null; bookmarked: number; note: string | null;
 };
 
@@ -64,6 +64,8 @@ function hydrate(rows: Row[]): QuestionView[] {
     pointers: r.pointers,
     reportedAt: r.reported_at ?? undefined,
     variantOf: r.variant_of ?? undefined,
+    batch: r.batch ?? 1,
+    addedAt: r.added_at ?? undefined,
     tags: (tags.get(r.id) ?? []).map((t) => t.tag) as Question["tags"],
     companies: (cos.get(r.id) ?? []).map((c) => c.company),
     sources: (srcs.get(r.id) ?? []).map((s) => ({ url: s.url, title: s.title })),
@@ -76,25 +78,46 @@ function hydrate(rows: Row[]): QuestionView[] {
   }));
 }
 
-export type DaySummary = { day: string; count: number; done: number; categories: Record<string, number> };
+export type DaySummary = {
+  day: string;
+  count: number;
+  done: number;
+  categories: Record<string, number>;
+  batches: (BatchInfo & { done: number; categories: Record<string, number> })[];
+};
 
 export function getDays(): DaySummary[] {
   const rows = getDb()
     .prepare(
-      `SELECT q.day, q.category, COUNT(*) n,
+      `SELECT q.day, q.batch, q.category, COUNT(*) n,
               SUM(CASE WHEN p.status IN ('practiced','confident') THEN 1 ELSE 0 END) done
        FROM questions q LEFT JOIN progress p ON p.question_id = q.id
-       GROUP BY q.day, q.category`,
+       GROUP BY q.day, q.batch, q.category`,
     )
-    .all() as { day: string; category: string; n: number; done: number }[];
+    .all() as { day: string; batch: number; category: string; n: number; done: number }[];
+  const meta = new Map(
+    (getDb().prepare(`SELECT day, n, at, label FROM batches`).all() as { day: string; n: number; at: string | null; label: string | null }[]).map(
+      (b) => [`${b.day}#${b.n}`, b],
+    ),
+  );
   const m = new Map<string, DaySummary>();
   for (const r of rows) {
-    const d = m.get(r.day) ?? { day: r.day, count: 0, done: 0, categories: {} };
+    const d = m.get(r.day) ?? { day: r.day, count: 0, done: 0, categories: {}, batches: [] };
     d.count += r.n;
     d.done += r.done;
-    d.categories[r.category] = r.n;
+    d.categories[r.category] = (d.categories[r.category] ?? 0) + r.n;
+    let b = d.batches.find((x) => x.n === r.batch);
+    if (!b) {
+      const bm = meta.get(`${r.day}#${r.batch}`);
+      b = { n: r.batch, count: 0, done: 0, categories: {}, at: bm?.at ?? undefined, label: bm?.label ?? undefined };
+      d.batches.push(b);
+    }
+    b.count += r.n;
+    b.done += r.done;
+    b.categories[r.category] = (b.categories[r.category] ?? 0) + r.n;
     m.set(r.day, d);
   }
+  for (const d of m.values()) d.batches.sort((a, b) => a.n - b.n);
   return [...m.values()].sort((a, b) => (a.day === "baseline" ? 1 : b.day === "baseline" ? -1 : b.day.localeCompare(a.day)));
 }
 

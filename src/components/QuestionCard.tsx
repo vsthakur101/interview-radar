@@ -38,9 +38,12 @@ export function QuestionCard({
   defaultOpen = false,
   showDay = false,
   hideReveal = false,
+  runBadge,
 }: {
   q: QuestionView;
   n?: number;
+  /** e.g. "Run 2 · new" when a day has several collection runs */
+  runBadge?: { label: string; latest: boolean };
   /** server-rendered answer pointers */
   children: React.ReactNode;
   defaultOpen?: boolean;
@@ -108,6 +111,16 @@ export function QuestionCard({
           </>
         )}
         {q.reportedAt && <span className="text-ink-3">({q.reportedAt})</span>}
+        {runBadge && (
+          <span
+            className={clsx(
+              "rounded-full px-2 py-0.5 text-[11px] font-medium",
+              runBadge.latest ? "bg-accent-soft text-accent" : "border border-line text-ink-3",
+            )}
+          >
+            {runBadge.label}
+          </span>
+        )}
         {showDay && (
           <Link href={q.day === "baseline" ? "/day/baseline" : `/day/${q.day}`} className="ml-auto font-mono hover:text-ink">
             {q.day}

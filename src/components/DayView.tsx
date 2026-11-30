@@ -3,12 +3,31 @@ import { ArrowLeft, ArrowRight, FileText, LayoutList } from "lucide-react";
 import { Markdown } from "./Markdown";
 import { QuestionCard, CategoryChip } from "./QuestionCard";
 import { DayToolbar, DayKeys, ReadingProgress } from "./DayClient";
+import { RunTabs } from "./RunTabs";
 import { prettyDate } from "@/lib/daymd";
 import { getDays, type QuestionView } from "@/lib/queries";
 import { CATEGORIES } from "@/lib/taxonomy";
 
-export async function DayView({ day, questions, isToday = false }: { day: string; questions: QuestionView[]; isToday?: boolean }) {
-  const days = getDays().map((d) => d.day).filter((d) => d !== "baseline");
+export async function DayView({
+  day,
+  questions: allQuestions,
+  isToday = false,
+  run,
+}: {
+  day: string;
+  questions: QuestionView[];
+  isToday?: boolean;
+  /** show only this collection run */
+  run?: number;
+}) {
+  const summaries = getDays();
+  const summary = summaries.find((d) => d.day === day);
+  const batches = summary?.batches ?? [];
+  const latestRun = batches.length ? batches[batches.length - 1].n : 1;
+  const activeRun = run && batches.some((b) => b.n === run) ? run : undefined;
+  const questions = activeRun ? allQuestions.filter((q) => q.batch === activeRun) : allQuestions;
+  const base = isToday ? "/" : `/day/${day}`;
+  const days = summaries.map((d) => d.day).filter((d) => d !== "baseline");
   const i = days.indexOf(day);
   const newer = i > 0 ? days[i - 1] : null;
   const older = i >= 0 && i < days.length - 1 ? days[i + 1] : null;
@@ -28,7 +47,7 @@ export async function DayView({ day, questions, isToday = false }: { day: string
           </div>
           <h1 className="font-serif text-[2.4rem] leading-[1.1] font-[560] tracking-[-0.02em] text-ink sm:text-5xl">{prettyDate(day)}</h1>
           <p className="mt-3 text-ink-2">
-            <span className="font-medium text-ink tabular-nums">{questions.length}</span> new questions ·{" "}
+            <span className="font-medium text-ink tabular-nums">{questions.length}</span> {activeRun ? `questions in run ${activeRun}` : "new questions"} ·{" "}
             <span className="tabular-nums">{done}</span> practiced
             {companies.length > 0 && (
               <>
@@ -44,6 +63,7 @@ export async function DayView({ day, questions, isToday = false }: { day: string
               <FileText className="size-3.5" /> Markdown view
             </Link>
           </div>
+          <RunTabs base={base} batches={batches} active={activeRun} total={allQuestions.length} />
         </header>
 
         {questions.length === 0 ? (
@@ -59,7 +79,12 @@ export async function DayView({ day, questions, isToday = false }: { day: string
                 </h2>
                 <div className="space-y-4">
                   {s.items.map((q) => (
-                    <QuestionCard key={q.id} q={q} n={++n}>
+                    <QuestionCard
+                      key={q.id}
+                      q={q}
+                      n={++n}
+                      runBadge={batches.length > 1 && !activeRun ? { label: q.batch === latestRun ? `Run ${q.batch} · new` : `Run ${q.batch}`, latest: q.batch === latestRun } : undefined}
+                    >
                       <Markdown className="prose prose-sm">{q.pointers}</Markdown>
                     </QuestionCard>
                   ))}

@@ -8,8 +8,10 @@ export async function generateMetadata({ params }: PageProps<"/day/[date]">) {
   return { title: date };
 }
 
-export default async function DayPage({ params }: PageProps<"/day/[date]">) {
+export default async function DayPage({ params, searchParams }: PageProps<"/day/[date]">) {
   const { date } = await params;
+  const sp = await searchParams;
+  const run = typeof sp.run === "string" ? Number(sp.run) || undefined : undefined;
   if (date !== "baseline" && !/^\d{4}-\d{2}-\d{2}$/.test(date)) notFound();
-  return <DayView day={date} questions={getDayQuestions(date)} isToday={date === today()} />;
+  return <DayView day={date} questions={getDayQuestions(date)} isToday={date === today()} run={run} />;
 }

@@ -2,11 +2,11 @@ import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
 import { paths } from "./paths";
-import type { Question } from "./schema";
+import type { BatchInfo, Question } from "./schema";
 
 const SCHEMA = `
+PRAGMA busy_timeout = 5000;
 PRAGMA journal_mode = DELETE;
-PRAGMA busy_timeout = 3000;
 PRAGMA foreign_keys = ON;
 
 -- content (rebuildable from markdown via \`pnpm reindex\`)
@@ -23,7 +23,17 @@ CREATE TABLE IF NOT EXISTS questions (
   pointers     TEXT NOT NULL DEFAULT '',
   reported_at  TEXT,
   variant_of   TEXT,
+  batch        INTEGER NOT NULL DEFAULT 1,
+  added_at     TEXT,
   created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS batches (
+  day   TEXT NOT NULL,
+  n     INTEGER NOT NULL,
+  at    TEXT,
+  label TEXT,
+  count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, n)
 );
 CREATE INDEX IF NOT EXISTS questions_day ON questions(day);
 CREATE TABLE IF NOT EXISTS question_tags (
@@ -75,7 +85,7 @@ CREATE TABLE IF NOT EXISTS reading_state (
 
 // One connection per process, kept across dev hot reloads. If the file on disk was
 // replaced (e.g. deleted and rebuilt by a script), reopen instead of using a stale handle.
-const CONN_VERSION = 2; // bump to force dev servers to reopen after connection-setting changes
+const CONN_VERSION = 3; // bump to force dev servers to reopen after connection-setting changes
 const g = globalThis as unknown as { __radarDb?: { db: Database.Database; ino: number; v: number } };
 
 export function getDb(): Database.Database {
@@ -85,6 +95,7 @@ export function getDb(): Database.Database {
   g.__radarDb?.db.close();
   const db = new Database(paths.db);
   db.exec(SCHEMA);
+  migrate(db);
   g.__radarDb = { db, ino: fs.statSync(paths.db).ino, v: CONN_VERSION };
   return db;
 }
@@ -93,15 +104,32 @@ export function getDb(): Database.Database {
 export function openDb(file: string): Database.Database {
   const d = new Database(file);
   d.exec(SCHEMA);
+  migrate(d);
   return d;
+}
+
+/** Add columns introduced after a DB was first created. */
+function migrate(d: Database.Database) {
+  const cols = new Set((d.prepare(`PRAGMA table_info(questions)`).all() as { name: string }[]).map((c) => c.name));
+  if (!cols.has("batch")) d.exec(`ALTER TABLE questions ADD COLUMN batch INTEGER NOT NULL DEFAULT 1`);
+  if (!cols.has("added_at")) d.exec(`ALTER TABLE questions ADD COLUMN added_at TEXT`);
+}
+
+export function saveBatches(d: Database.Database, day: string, batches: BatchInfo[]) {
+  d.prepare(`DELETE FROM batches WHERE day = ?`).run(day);
+  const ins = d.prepare(`INSERT INTO batches (day, n, at, label, count) VALUES (?, ?, ?, ?, ?)`);
+  for (const b of batches) ins.run(day, b.n, b.at ?? null, b.label ?? null, b.count);
 }
 
 export function insertQuestion(d: Database.Database, q: Question) {
   d.prepare(
-    `INSERT INTO questions (id, fingerprint, text, context, category, type, difficulty, day, position, pointers, reported_at, variant_of)
-     VALUES (@id, @fingerprint, @text, @context, @category, @type, @difficulty, @day, @position, @pointers, @reportedAt, @variantOf)`,
+    `INSERT INTO questions (id, fingerprint, text, context, category, type, difficulty, day, position, pointers, reported_at, variant_of, batch, added_at)
+     VALUES (@id, @fingerprint, @text, @context, @category, @type, @difficulty, @day, @position, @pointers, @reportedAt, @variantOf, @batch, @addedAt)`,
   ).run({
-    ...q,
+    id: q.id, fingerprint: q.fingerprint, text: q.text, category: q.category, type: q.type,
+    difficulty: q.difficulty, day: q.day, position: q.position, pointers: q.pointers,
+    batch: q.batch ?? 1,
+    addedAt: q.addedAt ?? null,
     context: q.context ?? null,
     reportedAt: q.reportedAt ?? null,
     variantOf: q.variantOf ?? null,
@@ -122,5 +150,5 @@ export function insertQuestion(d: Database.Database, q: Question) {
 
 export function clearContent(d: Database.Database) {
   d.exec(`DELETE FROM question_tags; DELETE FROM question_companies; DELETE FROM question_sources;
-          DELETE FROM questions_fts; DELETE FROM questions;`);
+          DELETE FROM questions_fts; DELETE FROM questions; DELETE FROM batches;`);
 }

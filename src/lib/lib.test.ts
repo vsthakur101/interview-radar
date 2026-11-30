@@ -31,6 +31,8 @@ const sample: Question = {
   fingerprint: "deadbeef00",
   day: "2026-11-30",
   position: 0,
+  batch: 1,
+  addedAt: "2026-11-30T05:00:00.000Z",
   text: "Design a real-time collaborative spreadsheet",
   context: "Assume 50 concurrent editors.\nOffline edits must merge.",
   category: "hld",
@@ -90,6 +92,21 @@ describe("ingest", () => {
     expect(fs.readFileSync(path.join(root, "content/daily/2026-11-30.md"), "utf8")).toContain("Promise.all");
     const r = mod.reindex(db);
     expect(r).toEqual({ days: 2, questions: 2 });
+    expect(mod.readDayFile("2026-11-30").every((q) => q.batch === 1 && q.addedAt)).toBe(true);
+  });
+
+  it("numbers each run within a day and keeps run labels in the file", () => {
+    const day = "2026-12-01";
+    mod.commit(db, day, mod.assess(db, [cand("Explain CSS container queries", { category: "css" })]), { label: "first" });
+    const r2 = mod.commit(db, day, mod.assess(db, [cand("Implement an LRU cache with O(1) operations", { category: "dsa" })]), { label: "DSA" });
+    expect(r2.batch).toBe(2);
+    const { questions, labels } = mod.readDay(day);
+    expect(questions.map((q) => q.batch).sort()).toEqual([1, 2]);
+    expect(labels).toEqual({ 1: "first", 2: "DSA" });
+    expect(db.prepare(`SELECT n, label, count FROM batches WHERE day = ? ORDER BY n`).all(day)).toEqual([
+      { n: 1, label: "first", count: 1 },
+      { n: 2, label: "DSA", count: 1 },
+    ]);
   });
 
   it("accepts review-band items only when marked", () => {

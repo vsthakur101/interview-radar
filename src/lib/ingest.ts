@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import type Database from "better-sqlite3";
-import { clearContent, insertQuestion } from "./db";
-import { parseDay, renderDay } from "./daymd";
+import { clearContent, insertQuestion, saveBatches } from "./db";
+import { batchesOf, parseBatchLabels, parseDay, renderDay } from "./daymd";
 import { dayFile, paths } from "./paths";
 import { CandidateSchema, type Candidate, type Question } from "./schema";
 import { fingerprint, ftsQuery, questionId, similarity, verdict, type SimilarityBreakdown } from "./similarity";
@@ -72,14 +72,28 @@ export function assess(d: Database.Database, input: unknown[]): Decision[] {
 }
 
 export function readDayFile(day: string): Question[] {
-  const file = dayFile(day);
-  return fs.existsSync(file) ? parseDay(day, fs.readFileSync(file, "utf8")) : [];
+  return readDay(day).questions;
 }
 
-export function commit(d: Database.Database, day: string, decisions: Decision[]) {
+export function readDay(day: string): { questions: Question[]; labels: Record<number, string> } {
+  const file = dayFile(day);
+  if (!fs.existsSync(file)) return { questions: [], labels: {} };
+  const src = fs.readFileSync(file, "utf8");
+  return { questions: parseDay(day, src), labels: parseBatchLabels(src) };
+}
+
+export function commit(
+  d: Database.Database,
+  day: string,
+  decisions: Decision[],
+  opts: { label?: string; now?: Date } = {},
+) {
   const accepted = decisions.filter((x) => x.verdict === "new" || x.verdict === "accepted");
-  const existing = readDayFile(day);
+  const { questions: existing, labels } = readDay(day);
   let pos = existing.reduce((m, q) => Math.max(m, q.position), -1) + 1;
+  const batch = existing.reduce((m, q) => Math.max(m, q.batch), 0) + 1;
+  const addedAt = (opts.now ?? new Date()).toISOString();
+  if (opts.label) labels[batch] = opts.label;
   const taken = new Set((d.prepare(`SELECT id FROM questions`).all() as { id: string }[]).map((r) => r.id));
 
   const fresh: Question[] = accepted.map((x) => {
@@ -88,18 +102,19 @@ export function commit(d: Database.Database, day: string, decisions: Decision[])
     taken.add(id);
     const c = { ...x.candidate };
     delete c.force;
-    return { ...c, id, fingerprint: x.fingerprint, day, position: pos++ };
+    return { ...c, id, fingerprint: x.fingerprint, day, position: pos++, batch, addedAt };
   });
 
-  if (fresh.length === 0) return { written: 0, file: dayFile(day) };
+  if (fresh.length === 0) return { written: 0, file: dayFile(day), batch: null };
 
   const all = [...existing, ...fresh];
   fs.mkdirSync(paths.daily, { recursive: true });
   d.transaction(() => {
     for (const q of fresh) insertQuestion(d, q);
+    saveBatches(d, day, batchesOf(all, labels));
   })();
-  fs.writeFileSync(dayFile(day), renderDay(day, all));
-  return { written: fresh.length, file: dayFile(day) };
+  fs.writeFileSync(dayFile(day), renderDay(day, all, labels));
+  return { written: fresh.length, file: dayFile(day), batch };
 }
 
 export function listDayFiles(): string[] {
@@ -117,10 +132,12 @@ export function reindex(d: Database.Database) {
   d.transaction(() => {
     clearContent(d);
     for (const day of days) {
-      for (const q of readDayFile(day)) {
+      const { questions, labels } = readDay(day);
+      for (const q of questions) {
         insertQuestion(d, q);
         count++;
       }
+      saveBatches(d, day, batchesOf(questions, labels));
     }
   })();
   return { days: days.length, questions: count };

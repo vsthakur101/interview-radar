@@ -87,13 +87,14 @@ For each `REVIEW` line, compare with the listed matches:
 falls under 20. Then:
 
 ```bash
-pnpm ingest
+pnpm ingest --label "<3-6 word theme of this run, e.g. DSA + tooling>"
 ```
 
-Running again the same day appends to that day's file (still de-duplicated).
+Running again the same day appends to that day's file as the next **run** (Run 1, Run 2, …),
+still de-duplicated. The label shows on the Timeline and in the day's run switcher.
 
 ## 5. Report
 
-Tell the user: how many new questions, how many were skipped as duplicates, the category mix,
+Tell the user: which run this was (Run N of today), how many new questions, how many were skipped as duplicates, the category mix,
 companies seen, and point them at http://localhost:3130 (start it with the "interview-radar"
 preview entry or `pnpm dev`).

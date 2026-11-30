@@ -1,4 +1,4 @@
-// pnpm ingest [--dry-run] [--date YYYY-MM-DD] [--baseline] [--file path.json]
+// pnpm ingest [--dry-run] [--date YYYY-MM-DD] [--baseline] [--file path.json] [--label "DSA + tooling"]
 // Reads content/inbox/<date>.json, drops duplicates, appends the rest to the day file.
 
 import fs from "node:fs";
@@ -59,8 +59,8 @@ if (count("review") > 0) {
   process.exit(2);
 }
 
-const { written, file: out } = commit(db, day, decisions);
-console.log(`Wrote ${written} question(s) to ${path.relative(paths.root, out)}`);
+const { written, file: out, batch } = commit(db, day, decisions, { label: opt("label") });
+console.log(`Wrote ${written} question(s) to ${path.relative(paths.root, out)}${batch ? ` as run ${batch}` : ""}`);
 if (written > 0 && !opt("file")) {
   fs.mkdirSync(paths.processed, { recursive: true });
   const dest = path.join(paths.processed, `${day}-${Date.now()}.json`);
