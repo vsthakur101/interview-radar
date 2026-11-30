@@ -70,11 +70,15 @@ describe("day markdown", () => {
 describe("ingest", () => {
   let mod: typeof import("./ingest");
   let db: import("better-sqlite3").Database;
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "radar-"));
+  let root: string;
 
   beforeAll(async () => {
-    process.env.RADAR_ROOT = root;
-    process.env.RADAR_DB = path.join(root, "test.db");
+    const { paths } = await import("./paths");
+    root = paths.root;
+    // test-setup.ts points RADAR_ROOT at a temp dir; refuse to run against real data.
+    if (!root.startsWith(fs.realpathSync(os.tmpdir())) && !root.startsWith(os.tmpdir())) {
+      throw new Error(`Refusing to run ingest tests outside a temp dir: ${root}`);
+    }
     mod = await import("./ingest");
     db = (await import("./db")).getDb();
   });
