@@ -5,6 +5,16 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { fingerprint, similarity, verdict } from "./similarity";
 import { parseDay, renderDay } from "./daymd";
 import type { Question } from "./schema";
+import { dayKey } from "./paths";
+
+describe("day cutoff", () => {
+  it("counts work before 4 AM as the previous day", () => {
+    expect(dayKey(new Date(2026, 10, 30, 0, 52), 4)).toBe("2026-11-29");
+    expect(dayKey(new Date(2026, 10, 30, 3, 59), 4)).toBe("2026-11-29");
+    expect(dayKey(new Date(2026, 10, 30, 4, 0), 4)).toBe("2026-11-30");
+    expect(dayKey(new Date(2026, 10, 30, 10, 32), 4)).toBe("2026-11-30");
+  });
+});
 
 const v = (a: string, b: string) => verdict(similarity(a, b));
 

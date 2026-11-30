@@ -2,7 +2,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import { getDb } from "./db";
-import { paths } from "./paths";
+import { dayKey, DAY_CUTOFF_HOURS, paths } from "./paths";
 import type { BatchInfo, Question } from "./schema";
 import { ftsQuery } from "./similarity";
 import { categoryOrder } from "./taxonomy";
@@ -236,7 +236,7 @@ export function getStats() {
   const revisit = one<{ n: number }>(`SELECT COUNT(*) n FROM progress WHERE status = 'revisit'`).n;
   const bookmarks = one<{ n: number }>(`SELECT COUNT(*) n FROM bookmarks`).n;
   const reviewDays = (
-    db.prepare(`SELECT DISTINCT date(last_reviewed_at, 'localtime') d FROM progress WHERE last_reviewed_at IS NOT NULL ORDER BY d DESC`).all() as { d: string }[]
+    db.prepare(`SELECT DISTINCT date(last_reviewed_at, 'localtime', ?) d FROM progress WHERE last_reviewed_at IS NOT NULL ORDER BY d DESC`).all(`-${DAY_CUTOFF_HOURS} hours`) as { d: string }[]
   ).map((r) => r.d);
   return { total, done, confident, revisit, bookmarks, streak: streakFrom(reviewDays) };
 }
@@ -244,9 +244,9 @@ export function getStats() {
 function streakFrom(days: string[]): number {
   if (!days.length) return 0;
   const set = new Set(days);
-  const d = new Date();
+  const d = new Date(dayKey() + "T12:00:00");
   const key = () => d.toLocaleDateString("en-CA");
-  if (!set.has(key())) d.setDate(d.getDate() - 1); // today not practiced yet still keeps the streak
+  if (!set.has(key())) d.setDate(d.getDate() - 1); // not practiced yet today still keeps the streak
   let n = 0;
   while (set.has(key())) {
     n++;
